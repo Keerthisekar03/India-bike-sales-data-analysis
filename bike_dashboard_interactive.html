@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>India Bike Sales — Live Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0f1e;
+  --panel: #111827;
+  --panel2: #161f30;
+  --border: #1e2d45;
+  --accent: #f59e0b;
+  --blue: #3b82f6;
+  --teal: #06b6d4;
+  --green: #10b981;
+  --red: #ef4444;
+  --purple: #8b5cf6;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --white: #ffffff;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+.topbar-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 800; letter-spacing: 0.04em; color: var(--white); }
+.topbar-title span { color: var(--accent); }
+.topbar-badge { font-size: 0.65rem; background: var(--accent); color: #000; padding: 0.2rem 0.6rem; border-radius: 99px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.topbar-right { display: flex; gap: 0.75rem; align-items: center; }
+.btn-edit { font-family: 'DM Sans', sans-serif; font-size: 0.75rem; font-weight: 500; padding: 0.4rem 1rem; border-radius: 6px; border: 1.5px solid var(--blue); color: var(--blue); background: transparent; cursor: pointer; transition: all 0.2s; }
+.btn-edit:hover, .btn-edit.active { background: var(--blue); color: #fff; }
+.btn-reset { font-family: 'DM Sans', sans-serif; font-size: 0.75rem; font-weight: 500; padding: 0.4rem 1rem; border-radius: 6px; border: 1.5px solid var(--border); color: var(--muted); background: transparent; cursor: pointer; transition: all 0.2s; }
+.btn-reset:hover { border-color: var(--red); color: var(--red); }
+
+/* ── EDIT PANEL ── */
+.edit-panel {
+  display: none;
+  background: var(--panel2);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.5rem;
+  animation: slideDown 0.2s ease;
+}
+.edit-panel.open { display: block; }
+@keyframes slideDown { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+.edit-panel h3 { font-family: 'Syne', sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.75rem; }
+.edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.5rem 1rem; }
+.edit-row { display: flex; align-items: center; gap: 0.5rem; }
+.edit-row label { font-size: 0.72rem; color: var(--muted); min-width: 100px; flex-shrink: 0; }
+.edit-row input[type=number] {
+  width: 80px; padding: 0.3rem 0.5rem; border-radius: 5px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.8rem;
+  transition: border-color 0.2s;
+}
+.edit-row input[type=number]:focus { outline: none; border-color: var(--accent); }
+.edit-section-title { grid-column: 1/-1; font-family: 'Syne', sans-serif; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--blue); padding-top: 0.4rem; border-top: 1px solid var(--border); margin-top: 0.25rem; }
+
+/* ── DASHBOARD GRID ── */
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  grid-template-rows: auto;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem 1.25rem;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+/* ── KPI CARDS ── */
+.kpi-row { grid-column: 1/-1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.75rem; }
+.kpi {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s;
+}
+.kpi:hover { transform: translateY(-2px); }
+.kpi::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background: var(--kpi-color, var(--accent)); }
+.kpi-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 0.35rem; }
+.kpi-value { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800; color: var(--white); line-height: 1; }
+.kpi-sub { font-size: 0.68rem; color: var(--muted); margin-top: 0.2rem; }
+.kpi-change { font-size: 0.68rem; font-weight: 600; }
+.kpi-change.up { color: var(--green); }
+.kpi-change.down { color: var(--red); }
+
+/* ── CHART PANELS ── */
+.chart-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.chart-panel.span-4 { grid-column: span 4; }
+.chart-panel.span-3 { grid-column: span 3; }
+.chart-panel.span-6 { grid-column: span 6; }
+.chart-panel.span-5 { grid-column: span 5; }
+.chart-panel.span-7 { grid-column: span 7; }
+.chart-header { display: flex; justify-content: space-between; align-items: flex-start; }
+.chart-title { font-family: 'Syne', sans-serif; font-size: 0.78rem; font-weight: 700; color: var(--white); }
+.chart-sub { font-size: 0.65rem; color: var(--muted); margin-top: 0.1rem; }
+.chart-badge { font-size: 0.6rem; padding: 0.15rem 0.5rem; border-radius: 99px; font-weight: 600; }
+.chart-wrap { flex: 1; position: relative; min-height: 0; }
+.chart-wrap canvas { width: 100% !important; }
+
+/* ── MINI TABLE ── */
+.mini-table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+.mini-table th { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; font-weight: 500; }
+.mini-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid #1a2035; color: var(--text); }
+.mini-table tr:last-child td { border-bottom: none; }
+.mini-table tr:hover td { background: rgba(255,255,255,0.03); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.bar-cell { display: flex; align-items: center; gap: 0.4rem; }
+.mini-bar { height: 6px; border-radius: 3px; transition: width 0.4s ease; }
+
+/* ── DONUT LEGEND ── */
+.donut-legend { display: flex; flex-direction: column; gap: 0.4rem; justify-content: center; }
+.legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.72rem; }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.legend-val { margin-left: auto; font-weight: 600; color: var(--white); font-size: 0.75rem; }
+
+/* ── INSURANCE PILLS ── */
+.ins-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.ins-pill { flex: 1; min-width: 80px; background: var(--bg); border-radius: 8px; padding: 0.6rem 0.5rem; text-align: center; border: 1px solid var(--border); }
+.ins-pill-val { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 800; }
+.ins-pill-label { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 0.1rem; }
+
+/* ── SELLER SPLIT ── */
+.seller-bar-wrap { margin-top: 0.5rem; }
+.seller-bar { height: 28px; border-radius: 6px; display: flex; overflow: hidden; }
+.seller-seg { display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 600; color: #fff; transition: width 0.4s ease; }
+.seller-labels { display: flex; justify-content: space-between; margin-top: 0.4rem; font-size: 0.68rem; color: var(--muted); }
+
+/* ── FLASH ANIMATION ── */
+@keyframes flash { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.flash { animation: flash 0.4s ease; }
+
+@media (max-width: 900px) {
+  .chart-panel.span-4, .chart-panel.span-3, .chart-panel.span-5, .chart-panel.span-7 { grid-column: 1/-1; }
+  .chart-panel.span-6 { grid-column: 1/-1; }
+  .kpi-row { grid-template-columns: repeat(3,1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-title">🏍️ India Bike Sales <span>Dashboard</span></div>
+  <div class="topbar-right">
+    <span class="topbar-badge">Live Edit Mode</span>
+    <button class="btn-edit" id="toggleEdit" onclick="toggleEdit()">✏️ Edit Data</button>
+    <button class="btn-reset" onclick="resetData()">↺ Reset</button>
+  </div>
+</div>
+
+<!-- EDIT PANEL -->
+<div class="edit-panel" id="editPanel">
+  <h3>✏️ Edit Values — All charts update instantly</h3>
+  <div class="edit-grid" id="editGrid"></div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="dashboard">
+
+  <!-- KPI ROW -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- Brand Bar Chart -->
+  <div class="chart-panel span-5" style="min-height:280px">
+    <div class="chart-header">
+      <div><div class="chart-title">Units Sold by Brand</div><div class="chart-sub">8 brands · competitive market</div></div>
+      <span class="chart-badge" style="background:#1e3a5f;color:#3b82f6">Bar</span>
+    </div>
+    <div class="chart-wrap" style="height:210px"><canvas id="brandChart"></canvas></div>
+  </div>
+
+  <!-- Fuel Donut -->
+  <div class="chart-panel span-3" style="min-height:280px">
+    <div class="chart-header">
+      <div><div class="chart-title">Fuel Type Mix</div><div class="chart-sub">Distribution across 3 types</div></div>
+      <span class="chart-badge" style="background:#1e3a5f;color:#06b6d4">Donut</span>
+    </div>
+    <div style="display:flex;gap:0.75rem;flex:1;align-items:center;margin-top:0.5rem">
+      <div class="chart-wrap" style="height:160px;width:160px;flex-shrink:0"><canvas id="fuelChart"></canvas></div>
+      <div class="donut-legend" id="fuelLegend"></div>
+    </div>
+  </div>
+
+  <!-- Owner Type -->
+  <div class="chart-panel span-4" style="min-height:280px">
+    <div class="chart-header">
+      <div><div class="chart-title">Owner Type</div><div class="chart-sub">First / Second / Third hand</div></div>
+      <span class="chart-badge" style="background:#1e3a5f;color:#10b981">Pie</span>
+    </div>
+    <div class="chart-wrap" style="height:210px"><canvas id="ownerChart"></canvas></div>
+  </div>
+
+  <!-- State Chart -->
+  <div class="chart-panel span-7" style="min-height:290px">
+    <div class="chart-header">
+      <div><div class="chart-title">Sales Volume by State</div><div class="chart-sub">10 Indian states</div></div>
+      <span class="chart-badge" style="background:#1e3a5f;color:#f59e0b">Bar</span>
+    </div>
+    <div class="chart-wrap" style="height:220px"><canvas id="stateChart"></canvas></div>
+  </div>
+
+  <!-- City Tier Table -->
+  <div class="chart-panel span-2" style="min-height:290px">
+    <div class="chart-header">
+      <div><div class="chart-title">City Tier</div><div class="chart-sub">Sales split</div></div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:0.75rem" id="tierBars"></div>
+  </div>
+
+  <!-- Year Trend -->
+  <div class="chart-panel span-3" style="min-height:290px">
+    <div class="chart-header">
+      <div><div class="chart-title">Year of Manufacture</div><div class="chart-sub">2015 – 2024 trend</div></div>
+      <span class="chart-badge" style="background:#1e3a5f;color:#8b5cf6">Line</span>
+    </div>
+    <div class="chart-wrap" style="height:215px"><canvas id="yearChart"></canvas></div>
+  </div>
+
+  <!-- Insurance -->
+  <div class="chart-panel span-3" style="min-height:180px">
+    <div class="chart-header">
+      <div><div class="chart-title">Insurance Status</div><div class="chart-sub">Coverage overview</div></div>
+    </div>
+    <div class="ins-row" id="insPills"></div>
+    <div class="chart-wrap" style="height:100px;margin-top:0.5rem"><canvas id="insChart"></canvas></div>
+  </div>
+
+  <!-- Seller Split -->
+  <div class="chart-panel span-3" style="min-height:180px">
+    <div class="chart-header">
+      <div><div class="chart-title">Seller Type Split</div><div class="chart-sub">Dealer vs Individual</div></div>
+    </div>
+    <div id="sellerSplit" style="margin-top:auto"></div>
+  </div>
+
+  <!-- Top Models Table -->
+  <div class="chart-panel span-3" style="min-height:180px">
+    <div class="chart-header">
+      <div><div class="chart-title">Top Models</div><div class="chart-sub">By units sold</div></div>
+    </div>
+    <table class="mini-table" id="modelTable"></table>
+  </div>
+
+</div>
+
+<script>
+// ── DEFAULT DATA ──────────────────────────────────────────
+const DEFAULT = {
+  // KPIs
+  totalRecords: 10000,
+  totalBrands: 8,
+  avgPrice: 224329,
+  avgResale: 133829,
+  avgMileage: 42.2,
+  resaleRetention: 59.6,
+
+  // Brands
+  brandLabels: ['Kawasaki','Yamaha','KTM','Royal Enfield','Hero','TVS','Honda','Bajaj'],
+  brandValues: [1291,1283,1272,1253,1239,1234,1221,1207],
+
+  // Fuel
+  fuelLabels: ['Hybrid','Petrol','Electric'],
+  fuelValues: [3360,3357,3283],
+
+  // Owner
+  ownerLabels: ['First','Second','Third'],
+  ownerValues: [3407,3336,3257],
+
+  // States
+  stateLabels: ['Punjab','Maharashtra','Rajasthan','UP','Gujarat','Tamil Nadu','Karnataka','Delhi','MP','West Bengal'],
+  stateValues: [1051,1030,1017,1003,1002,994,982,977,973,971],
+
+  // City Tier
+  tierLabels: ['Tier 3','Tier 2','Metro','Tier 1'],
+  tierValues: [2617,2487,2474,2422],
+
+  // Year
+  yearLabels: ['2015','2016','2017','2018','2019','2020','2021','2022','2023','2024'],
+  yearValues: [1060,987,977,961,1019,969,960,987,1029,1051],
+
+  // Insurance
+  insLabels: ['Active','Expired','N/A'],
+  insValues: [3321,3429,3250],
+
+  // Seller
+  dealerPct: 50.4,
+
+  // Models
+  modelLabels: ['Ray ZR','NTorq 125','Duke 200','250 Duke','Vulcan S','MT-15','Classic 350'],
+  modelValues: [279,271,270,269,267,267,267],
+};
+
+let DATA = JSON.parse(JSON.stringify(DEFAULT));
+
+// ── CHART COLOR PALETTES ──────────────────────────────────
+const PALETTE = {
+  blue: '#3b82f6', teal: '#06b6d4', amber: '#f59e0b',
+  green: '#10b981', red: '#ef4444', purple: '#8b5cf6',
+  cyan: '#22d3ee', pink: '#ec4899'
+};
+const BRAND_COLORS = ['#3b82f6','#06b6d4','#f59e0b','#10b981','#ef4444','#8b5cf6','#22d3ee','#ec4899'];
+const FUEL_COLORS  = ['#f59e0b','#3b82f6','#06b6d4'];
+const OWNER_COLORS = ['#3b82f6','#f59e0b','#10b981'];
+const INS_COLORS   = ['#10b981','#ef4444','#64748b'];
+const TIER_COLORS  = ['#3b82f6','#06b6d4','#f59e0b','#10b981'];
+
+const gridColor = 'rgba(255,255,255,0.05)';
+const tickColor = '#475569';
+
+const baseOpts = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1e293b', titleColor: '#e2e8f0', bodyColor: '#94a3b8', borderColor: '#334155', borderWidth: 1 } },
+  animation: { duration: 400 }
+};
+
+// ── CHART INSTANCES ──────────────────────────────────────
+let charts = {};
+
+function mkChart(id, type, data, options) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, { type, data, options });
+  return charts[id];
+}
+
+// ── RENDER ALL ────────────────────────────────────────────
+function renderAll() {
+  renderKPIs();
+  renderBrandChart();
+  renderFuelChart();
+  renderOwnerChart();
+  renderStateChart();
+  renderTierBars();
+  renderYearChart();
+  renderInsurance();
+  renderSeller();
+  renderModelTable();
+}
+
+// KPIs
+function renderKPIs() {
+  const kpiDefs = [
+    { label: 'Total Records', val: DATA.totalRecords.toLocaleString(), sub: 'bike transactions', color: PALETTE.teal },
+    { label: 'Brands', val: DATA.totalBrands, sub: 'in dataset', color: PALETTE.amber },
+    { label: 'Avg Price', val: '₹'+Math.round(DATA.avgPrice/1000)+'K', sub: 'original price', color: PALETTE.blue },
+    { label: 'Avg Resale', val: '₹'+Math.round(DATA.avgResale/1000)+'K', sub: 'resale price', color: PALETTE.green },
+    { label: 'Avg Mileage', val: DATA.avgMileage+' km/l', sub: 'petrol bikes', color: PALETTE.purple },
+    { label: 'Resale Rate', val: DATA.resaleRetention+'%', sub: 'retention', color: PALETTE.red },
+  ];
+  const row = document.getElementById('kpiRow');
+  row.innerHTML = kpiDefs.map(k => `
+    <div class="kpi" style="--kpi-color:${k.color}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.val}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+}
+
+// Brand Bar
+function renderBrandChart() {
+  mkChart('brandChart', 'bar', {
+    labels: DATA.brandLabels,
+    datasets: [{ data: DATA.brandValues, backgroundColor: BRAND_COLORS, borderRadius: 5, borderSkipped: false }]
+  }, { ...baseOpts, indexAxis: 'y', scales: {
+    x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+    y: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { size: 10 } } }
+  }, plugins: { ...baseOpts.plugins, tooltip: { ...baseOpts.plugins.tooltip,
+    callbacks: { label: ctx => ' ' + ctx.parsed.x.toLocaleString() + ' units' }
+  }}});
+}
+
+// Fuel Donut
+function renderFuelChart() {
+  mkChart('fuelChart', 'doughnut', {
+    labels: DATA.fuelLabels,
+    datasets: [{ data: DATA.fuelValues, backgroundColor: FUEL_COLORS, borderWidth: 0, hoverOffset: 4 }]
+  }, { ...baseOpts, cutout: '60%', plugins: { ...baseOpts.plugins, legend: { display: false } } });
+
+  const total = DATA.fuelValues.reduce((a,b)=>a+b,0);
+  document.getElementById('fuelLegend').innerHTML = DATA.fuelLabels.map((l,i) => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${FUEL_COLORS[i]}"></div>
+      <span style="color:#94a3b8">${l}</span>
+      <span class="legend-val">${(DATA.fuelValues[i]/total*100).toFixed(1)}%</span>
+    </div>`).join('');
+}
+
+// Owner Pie
+function renderOwnerChart() {
+  mkChart('ownerChart', 'pie', {
+    labels: DATA.ownerLabels,
+    datasets: [{ data: DATA.ownerValues, backgroundColor: OWNER_COLORS, borderWidth: 0, hoverOffset: 4 }]
+  }, { ...baseOpts, plugins: { ...baseOpts.plugins, legend: {
+    display: true, position: 'bottom',
+    labels: { color: '#94a3b8', font: { size: 10 }, padding: 12, boxWidth: 10 }
+  }}});
+}
+
+// State Bar
+function renderStateChart() {
+  mkChart('stateChart', 'bar', {
+    labels: DATA.stateLabels,
+    datasets: [{ data: DATA.stateValues, backgroundColor: PALETTE.amber, borderRadius: 4, hoverBackgroundColor: PALETTE.teal }]
+  }, { ...baseOpts, scales: {
+    x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 9 } } },
+    y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 9 } } }
+  }});
+}
+
+// Tier Bars
+function renderTierBars() {
+  const max = Math.max(...DATA.tierValues);
+  document.getElementById('tierBars').innerHTML = DATA.tierLabels.map((l,i) => `
+    <div>
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;margin-bottom:3px">
+        <span style="color:#94a3b8">${l}</span>
+        <span style="color:#e2e8f0;font-weight:600">${DATA.tierValues[i].toLocaleString()}</span>
+      </div>
+      <div style="background:#1a2035;border-radius:3px;height:8px">
+        <div style="width:${DATA.tierValues[i]/max*100}%;height:100%;border-radius:3px;background:${TIER_COLORS[i]};transition:width 0.4s"></div>
+      </div>
+    </div>`).join('');
+}
+
+// Year Line
+function renderYearChart() {
+  mkChart('yearChart', 'line', {
+    labels: DATA.yearLabels,
+    datasets: [{ data: DATA.yearValues, borderColor: PALETTE.purple, backgroundColor: 'rgba(139,92,246,0.1)', tension: 0.4, fill: true, pointRadius: 3, pointBackgroundColor: PALETTE.purple }]
+  }, { ...baseOpts, scales: {
+    x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 9 } } },
+    y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 9 } } }
+  }});
+}
+
+// Insurance
+function renderInsurance() {
+  document.getElementById('insPills').innerHTML = DATA.insLabels.map((l,i) => `
+    <div class="ins-pill">
+      <div class="ins-pill-val" style="color:${INS_COLORS[i]}">${DATA.insValues[i].toLocaleString()}</div>
+      <div class="ins-pill-label">${l}</div>
+    </div>`).join('');
+
+  mkChart('insChart', 'bar', {
+    labels: DATA.insLabels,
+    datasets: [{ data: DATA.insValues, backgroundColor: INS_COLORS, borderRadius: 4 }]
+  }, { ...baseOpts, scales: {
+    x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 9 } } },
+    y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 9 } } }
+  }});
+}
+
+// Seller Split
+function renderSeller() {
+  const d = DATA.dealerPct, i = (100-d).toFixed(1);
+  document.getElementById('sellerSplit').innerHTML = `
+    <div class="seller-bar-wrap">
+      <div class="seller-bar">
+        <div class="seller-seg" style="width:${d}%;background:#3b82f6">${d}%</div>
+        <div class="seller-seg" style="width:${i}%;background:#06b6d4">${i}%</div>
+      </div>
+      <div class="seller-labels">
+        <span><span class="dot" style="background:#3b82f6"></span>Dealer (${d}%)</span>
+        <span><span class="dot" style="background:#06b6d4"></span>Individual (${i}%)</span>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;margin-top:0.75rem">
+      <div style="background:#1a2035;border-radius:6px;padding:0.5rem;text-align:center">
+        <div style="font-family:Syne,sans-serif;font-size:1.1rem;font-weight:800;color:#3b82f6">${Math.round(DATA.totalRecords*d/100).toLocaleString()}</div>
+        <div style="font-size:0.6rem;color:#64748b;text-transform:uppercase;letter-spacing:0.06em">Dealer Units</div>
+      </div>
+      <div style="background:#1a2035;border-radius:6px;padding:0.5rem;text-align:center">
+        <div style="font-family:Syne,sans-serif;font-size:1.1rem;font-weight:800;color:#06b6d4">${Math.round(DATA.totalRecords*(100-d)/100).toLocaleString()}</div>
+        <div style="font-size:0.6rem;color:#64748b;text-transform:uppercase;letter-spacing:0.06em">Individual</div>
+      </div>
+    </div>`;
+}
+
+// Model Table
+function renderModelTable() {
+  const max = Math.max(...DATA.modelValues);
+  document.getElementById('modelTable').innerHTML =
+    `<thead><tr><th>#</th><th>Model</th><th>Units</th><th style="width:60px">Share</th></tr></thead>
+    <tbody>${DATA.modelLabels.map((l,i)=>`
+      <tr>
+        <td style="color:#475569">${i+1}</td>
+        <td>${l}</td>
+        <td style="color:#e2e8f0;font-weight:600">${DATA.modelValues[i]}</td>
+        <td><div class="bar-cell"><div class="mini-bar" style="width:${DATA.modelValues[i]/max*50}px;background:${BRAND_COLORS[i%BRAND_COLORS.length]}"></div></div></td>
+      </tr>`).join('')}
+    </tbody>`;
+}
+
+// ── EDIT PANEL BUILDER ───────────────────────────────────
+function buildEditPanel() {
+  const fields = [
+    { section: 'KPI Metrics' },
+    { key: 'totalRecords', label: 'Total Records', min: 1000, max: 100000, step: 100 },
+    { key: 'avgPrice', label: 'Avg Price (₹)', min: 50000, max: 1000000, step: 1000 },
+    { key: 'avgResale', label: 'Avg Resale (₹)', min: 20000, max: 800000, step: 1000 },
+    { key: 'avgMileage', label: 'Avg Mileage', min: 20, max: 100, step: 0.1 },
+    { key: 'resaleRetention', label: 'Resale Retention %', min: 10, max: 100, step: 0.1 },
+    { key: 'dealerPct', label: 'Dealer %', min: 0, max: 100, step: 0.1 },
+
+    { section: 'Brand Sales' },
+    ...DEFAULT.brandLabels.map((l,i) => ({ key: `brand_${i}`, label: l, min: 0, max: 5000, step: 1, group: 'brand', idx: i })),
+
+    { section: 'Fuel Type' },
+    ...DEFAULT.fuelLabels.map((l,i) => ({ key: `fuel_${i}`, label: l, min: 0, max: 10000, step: 1, group: 'fuel', idx: i })),
+
+    { section: 'Owner Type' },
+    ...DEFAULT.ownerLabels.map((l,i) => ({ key: `owner_${i}`, label: l, min: 0, max: 10000, step: 1, group: 'owner', idx: i })),
+
+    { section: 'Insurance' },
+    ...DEFAULT.insLabels.map((l,i) => ({ key: `ins_${i}`, label: l, min: 0, max: 10000, step: 1, group: 'ins', idx: i })),
+
+    { section: 'State Sales' },
+    ...DEFAULT.stateLabels.map((l,i) => ({ key: `state_${i}`, label: l, min: 0, max: 5000, step: 1, group: 'state', idx: i })),
+  ];
+
+  document.getElementById('editGrid').innerHTML = fields.map(f => {
+    if (f.section) return `<div class="edit-section-title">${f.section}</div>`;
+    let curVal;
+    if (f.group === 'brand') curVal = DATA.brandValues[f.idx];
+    else if (f.group === 'fuel') curVal = DATA.fuelValues[f.idx];
+    else if (f.group === 'owner') curVal = DATA.ownerValues[f.idx];
+    else if (f.group === 'ins') curVal = DATA.insValues[f.idx];
+    else if (f.group === 'state') curVal = DATA.stateValues[f.idx];
+    else curVal = DATA[f.key];
+    return `
+      <div class="edit-row">
+        <label>${f.label}</label>
+        <input type="number" id="inp_${f.key}" value="${curVal}" min="${f.min}" max="${f.max}" step="${f.step}"
+          oninput="handleInput('${f.key}', this.value, '${f.group||''}', ${f.idx ?? -1})">
+      </div>`;
+  }).join('');
+}
+
+function handleInput(key, val, group, idx) {
+  const num = parseFloat(val);
+  if (isNaN(num)) return;
+  if (group === 'brand') DATA.brandValues[idx] = num;
+  else if (group === 'fuel') DATA.fuelValues[idx] = num;
+  else if (group === 'owner') DATA.ownerValues[idx] = num;
+  else if (group === 'ins') DATA.insValues[idx] = num;
+  else if (group === 'state') DATA.stateValues[idx] = num;
+  else DATA[key] = num;
+  renderAll();
+}
+
+function toggleEdit() {
+  const panel = document.getElementById('editPanel');
+  const btn = document.getElementById('toggleEdit');
+  const open = panel.classList.toggle('open');
+  btn.classList.toggle('active', open);
+  btn.textContent = open ? '✕ Close Editor' : '✏️ Edit Data';
+  if (open) buildEditPanel();
+}
+
+function resetData() {
+  DATA = JSON.parse(JSON.stringify(DEFAULT));
+  renderAll();
+  buildEditPanel();
+  // flash all inputs
+  document.querySelectorAll('.edit-row input').forEach(inp => {
+    inp.classList.add('flash');
+    setTimeout(() => inp.classList.remove('flash'), 400);
+  });
+}
+
+// ── INIT ─────────────────────────────────────────────────
+renderAll();
+</script>
+</body>
+</html>
